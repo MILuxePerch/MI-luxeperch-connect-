@@ -56,4 +56,127 @@ function closeModal(){document.getElementById('modal').style.display='none'}
 function submitInterest(e){e.preventDefault();let d={name:document.getElementById('name').value,contact:document.getElementById('contact').value,role:document.getElementById('role').value,interest:document.getElementById('interestText').value,created:new Date().toISOString()};let a=JSON.parse(localStorage.getItem('mlc_interest')||'[]');a.push(d);localStorage.setItem('mlc_interest',JSON.stringify(a));document.getElementById('success').style.display='block';e.target.reset()}
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
+
+<!-- MI LuxePerch Connect Account System -->
+<section id="mi-account" style="max-width:520px;margin:40px auto;padding:25px;background:#f4f1eb;border-radius:18px;color:#183c2c;font-family:Arial,sans-serif;">
+  <h2>MI LuxePerch Connect</h2>
+  <p>Create your account or sign in to continue.</p>
+
+  <form id="mi-signup">
+    <h3>Create an account</h3>
+    <input id="mi-name" placeholder="Full name" required style="width:100%;padding:12px;margin:7px 0;box-sizing:border-box;">
+    <input id="mi-email" type="email" placeholder="Email address" required style="width:100%;padding:12px;margin:7px 0;box-sizing:border-box;">
+    <input id="mi-password" type="password" placeholder="Password (minimum 8 characters)" minlength="8" required style="width:100%;padding:12px;margin:7px 0;box-sizing:border-box;">
+    <button type="submit" style="width:100%;padding:13px;background:#183c2c;color:white;border:0;border-radius:8px;margin-top:8px;">Create account</button>
+  </form>
+
+  <hr style="margin:25px 0;">
+
+  <form id="mi-login">
+    <h3>Already have an account?</h3>
+    <input id="mi-login-email" type="email" placeholder="Email address" required style="width:100%;padding:12px;margin:7px 0;box-sizing:border-box;">
+    <input id="mi-login-password" type="password" placeholder="Password" required style="width:100%;padding:12px;margin:7px 0;box-sizing:border-box;">
+    <button type="submit" style="width:100%;padding:13px;background:#315d45;color:white;border:0;border-radius:8px;margin-top:8px;">Sign in</button>
+  </form>
+
+  <button id="mi-reset" type="button" style="margin-top:15px;background:none;border:0;color:#315d45;text-decoration:underline;">Forgot password?</button>
+
+  <div id="mi-status" role="status" aria-live="polite" style="margin-top:18px;font-size:14px;"></div>
+
+  <div id="mi-profile" hidden style="margin-top:20px;">
+    <h3>Welcome to MI LuxePerch Connect!</h3>
+    <p id="mi-user-email"></p>
+    <button id="mi-logout" type="button" style="padding:12px;background:#183c2c;color:white;border:0;border-radius:8px;">Sign out</button>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  const SUPABASE_URL = "https://ncmoiatzwhmtroohzwyu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_fmYGfUKwi419ocP8Y58RqA_Mx_v8ZAJ";
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const status = document.getElementById("mi-status");
+  const profile = document.getElementById("mi-profile");
+
+  function message(text) {
+    status.textContent = text;
+  }
+
+  async function refreshUser() {
+    const { data: { user } } = await db.auth.getUser();
+    profile.hidden = !user;
+    if (user) {
+      document.getElementById("mi-user-email").textContent =
+        "Signed in as " + user.email;
+    }
+  }
+
+  document.getElementById("mi-signup").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    message("Creating your account...");
+
+    const name = document.getElementById("mi-name").value.trim();
+    const email = document.getElementById("mi-email").value.trim();
+    const password = document.getElementById("mi-password").value;
+
+    const { data, error } = await db.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: name },
+        emailRedirectTo: window.location.origin + window.location.pathname
+      }
+    });
+
+    if (error) return message(error.message);
+
+    if (data.session) {
+      message("Your account has been created successfully!");
+      await refreshUser();
+    } else {
+      message("Registration received! Check your email and confirm your account before signing in.");
+    }
+  });
+
+  document.getElementById("mi-login").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    message("Signing in...");
+
+    const email = document.getElementById("mi-login-email").value.trim();
+    const password = document.getElementById("mi-login-password").value;
+
+    const { error } = await db.auth.signInWithPassword({ email, password });
+
+    if (error) return message(error.message);
+
+    message("Welcome back!");
+    await refreshUser();
+  });
+
+  document.getElementById("mi-reset").addEventListener("click", async () => {
+    const email = document.getElementById("mi-login-email").value.trim();
+    if (!email) return message("Enter your email address in the sign-in email field first.");
+
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+
+    message(error ? error.message : "If the account exists, a password reset email has been sent.");
+  });
+
+  document.getElementById("mi-logout").addEventListener("click", async () => {
+    const { error } = await db.auth.signOut();
+    message(error ? error.message : "You have signed out.");
+    await refreshUser();
+  });
+
+  db.auth.onAuthStateChange(() => {
+    refreshUser();
+  });
+
+  refreshUser();
+})();
+</script>
 </body></html>
